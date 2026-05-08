@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Centro Comando SPA - TOUCH WELNESS</title>
+
+<script>
+    if(window.location.search.includes('mode=tab')) {
+        document.documentElement.classList.add('iframe-mode');
+    }
+    if(localStorage.getItem('tw_admin_theme') === 'light' || localStorage.getItem('tw_theme') === 'light') {
+        document.documentElement.classList.add('light-theme');
+    }
+</script>
+
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+<style>
+  :root { --bg-body: #0f172a; --bg-panel: #1e293b; --border-line: #334155; --text-main: #f8fafc; --text-muted: #94a3b8; --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --red: #ef4444; --purple: #a855f7; }
+  :root.light-theme { --bg-body: #f8fafc; --bg-panel: #ffffff; --border-line: #e2e8f0; --text-main: #0f172a; --text-muted: #64748b; }
+  
+  html.iframe-mode #topNavbar, 
+  html.iframe-mode #globalSelectCard { display: none !important; }
+  html.iframe-mode body { background: transparent !important; }
+  html.iframe-mode .main-content { padding: 10px 5px !important; }
+
+  body { font-family: -apple-system, sans-serif; background: var(--bg-body); margin: 0; color: var(--text-main); display: flex; flex-direction: column; min-height: 100vh; overflow-x: hidden; }
+  * { box-sizing: border-box; }
+  
+  .navbar { background: var(--bg-panel); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--accent); position: sticky; top: 0; z-index: 100; }
+  .navbar h1 { margin: 0; font-size: 18px; color: var(--accent); display: flex; align-items: center; gap: 10px; text-transform: uppercase; }
+  
+  .main-content { flex: 1; padding: 25px; width: 100%; max-width: 1200px; margin: 0 auto; position: relative; }
+  .card { background: var(--bg-panel); border-radius: 16px; padding: 25px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); border: 1px solid var(--border-line); margin-bottom: 30px; }
+  
+  h2 { margin-top: 0; color: var(--gold); font-size: 18px; border-bottom: 1px solid var(--border-line); padding-bottom: 15px; margin-bottom: 25px; text-transform: uppercase; display: flex; align-items: center; gap: 10px; }
+  h3 { margin-top: 0; color: var(--accent); font-size: 14px; text-transform: uppercase; margin-bottom: 15px; }
+
+  /* LOADER E MESSAGGI DI STATO */
+  #appLoader { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 0; color: var(--accent); font-weight: bold; text-transform: uppercase; letter-spacing: 2px; }
+  .spinner { width: 50px; height: 50px; border: 5px solid rgba(56, 189, 248, 0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #emptyStructMessage { text-align: center; padding: 60px 20px; color: var(--text-muted); font-size: 15px; display: none; }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom:15px; }
+  .form-group label { display: block; font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; }
+  .form-input { width: 100%; padding: 14px; border: 1px solid var(--border-line); border-radius: 10px; font-size: 14px; background: var(--bg-body); color: var(--text-main); outline: none; transition: 0.3s; color-scheme:dark;}
+  .form-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2); }
+
+  .btn-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 24px; background: var(--accent); color: #0f172a; border: none; border-radius: 10px; font-weight: 900; cursor: pointer; transition: 0.2s; }
+  .btn-action:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+  .btn-outline { background: transparent; color: var(--text-main); border: 1px solid var(--border-line); }
+  .w-100 { width: 100%; }
+
+  /* SOTTOMENU STICKY A 3 VOCI */
+  .tabs-header-container { position: sticky; top: -1px; z-index: 1000; background: var(--bg-body); padding: 10px 0; margin-bottom: 20px; }
+  html.iframe-mode .tabs-header-container { background: transparent; }
+  .tabs-header { display: flex; gap: 10px; background: var(--bg-panel); padding: 10px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); overflow-x: auto; border: 1px solid var(--border-line); }
+  .tab-btn { padding: 12px 20px; background: none; border: none; cursor: pointer; font-weight: bold; color: var(--text-muted); border-radius: 8px; white-space: nowrap; transition: 0.2s; display: flex; align-items: center; gap: 8px; }
+  .tab-btn:hover { background: rgba(255,255,255,0.05); color: var(--text-main); }
+  .tab-btn.active { background: var(--accent); color: #0f172a; }
+  .tab-content { display: none; animation: fadeIn 0.4s ease; }
+  .tab-content.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--border-line); transition: .4s; border-radius: 24px; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; box-shadow:0 2px 4px rgba(0,0,0,0.2);}
+  input:checked + .slider { background-color: var(--green); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  .ui-switches-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-bottom: 25px; }
+  .switch-row-compact { display: flex; align-items: center; justify-content: space-between; background: var(--bg-body); padding: 15px; border-radius: 12px; border: 1px solid var(--border-line); transition: 0.2s;}
+  .switch-row-compact:hover { border-color: var(--accent); }
+  .switch-row-compact b { font-size: 13px; color: var(--text-main); display: block; }
+  .switch-row-compact span { font-size: 11px; color: var(--text-muted); }
+
+  /* GRIGLIA SETTIMANALE A SCHEDE */
+  .week-grid-standard { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }
+  @media (max-width: 900px) { .week-grid-standard { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .week-grid-standard { grid-template-columns: 1fr; } }
+  
+  .day-card-config { background: var(--bg-body); border: 1px solid var(--border-line); border-radius: 12px; padding: 15px; transition: 0.3s; border-top: 4px solid var(--accent); }
+  .day-card-config.closed { opacity: 0.6; border-top-color: var(--red); background: rgba(0,0,0,0.2); }
+  .day-title { font-weight: 900; font-size: 14px; text-transform: uppercase; color: var(--text-main); margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+
+  .time-input-group { display: flex; align-items: center; gap: 5px; margin-bottom: 10px; }
+  .time-input-group span { font-size: 10px; font-weight: bold; color: var(--text-muted); min-width: 45px; }
+  .mini-time { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid var(--border-line); background: var(--bg-panel); color: var(--text-main); font-weight: bold; font-size: 12px; outline: none; text-align: center; }
+
+  .ecc-row { display: flex; align-items: center; justify-content: space-between; background: var(--bg-panel); padding: 15px; border-radius: 10px; border: 1px solid var(--border-line); margin-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+
+  #toastBlue { visibility: hidden; min-width: 280px; background: var(--accent); color: #0f172a; text-align: center; border-radius: 12px; padding: 16px; position: fixed; right: 30px; bottom: 30px; z-index: 9999; font-weight: 900; box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+  #toastBlue.show { visibility: visible; animation: slideUp 0.5s forwards; }
+  @keyframes slideUp { from { opacity: 0; bottom: 0; } to { opacity: 1; bottom: 30px; } }
+</style>
+</head>
+<body>
+<div id="toastBlue">Notifica</div>
+
+<div class="navbar" id="topNavbar">
+    <h1><i class="material-icons-round">security</i> Centro Comando SPA</h1>
+    <button class="btn-action btn-outline" onclick="window.history.back();"><i class="material-icons-round">arrow_back</i> INDIETRO</button>
+</div>
+
+<div class="main-content">
+    
+    <div class="card" id="globalSelectCard" style="border-left: 6px solid var(--gold); padding:20px;">
+        <label style="font-size:11px; font-weight:bold; color:var(--text-muted); text-transform:uppercase; margin-bottom:8px; display:block;">Seleziona la Struttura</label>
+        <select id="globalStructSelect" class="form-input" style="font-size:16px; font-weight:bold; color:var(--gold); margin:0;" onchange="respApp.loadStructData()">
+            <option value="">-- Seleziona una struttura --</option>
+        </select>
+    </div>
+
+    <div id="appLoader">
+        <div class="spinner"></div>
+        Sincronizzazione in corso...
+    </div>
+
+    <div id="emptyStructMessage">
+        <i class="material-icons-round" style="font-size:48px; margin-bottom:15px; opacity:0.5;">domain_disabled</i><br>
+        Nessuna struttura selezionata. Torna alla Dashboard o seleziona una struttura dal menu.
+    </div>
+
+    <div id="workspaceArea" style="display:none;">
+
+        <div class="tabs-header-container">
+            <div class="tabs-header">
+                <button class="tab-btn active" onclick="respApp.openTab('config', this)"><i class="material-icons-round">tune</i> Configurazione Globale</button>
+                <button class="tab-btn" onclick="respApp.openTab('orari', this)"><i class="material-icons-round">schedule</i> Orari e Aperture</button>
+                <button class="tab-btn" onclick="respApp.openTab('cabine', this)"><i class="material-icons-round">spa</i> Gestione Cabine</button>
+                <button class="tab-btn" onclick="respApp.openTab('planning', this)"><i class="material-icons-round">event_note</i> Planning Turni</button>
+            </div>
+        </div>
+
+        <div id="tab-config" class="tab-content active">
+            <div class="card" style="border-color:var(--purple);">
+                <h2 style="color:var(--purple);"><i class="material-icons-round">settings_suggest</i> Interfaccia Agenda</h2>
+                <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-body); padding:15px; border-radius:12px; border:1px solid var(--border-line); margin-bottom:20px;">
+                    <div><b style="font-size:14px; color:var(--text-main);">Tetto Massimo Sconti (€)</b><br><span style="font-size:11px; color:var(--text-muted);">Sconto base consentito.</span></div>
+                    <input type="number" id="ui_max_discount" class="form-input" style="width:100px; text-align:center; font-size:16px; font-weight:bold; color:var(--purple); border-color:var(--purple); margin:0;">
+                </div>
+                <div id="agendaUiSwitchesContainer" class="ui-switches-grid"></div>
+                <button class="btn-action w-100" style="background:var(--purple); color:white;" onclick="respApp.saveUISettings()"><i class="material-icons-round">save</i> SALVA IMPOSTAZIONI AGENDA</button>
+            </div>
+
+            <div class="card" style="border-color:var(--gold);">
+                <h2 style="color:var(--gold);"><i class="material-icons-round">admin_panel_settings</i> Regole Manager (Globali)</h2>
+                <h3>1. Leve Commerciali</h3>
+                <div class="form-grid" style="margin-bottom:25px;">
+                    <div class="form-group"><label>Sconto Massimo Manager (%)</label><input type="number" id="m_lever_perc" class="form-input"></div>
+                    <div class="form-group"><label>Budget Omaggi Mensile (€)</label><input type="number" id="m_lever_budget" class="form-input"></div>
+                </div>
+
+                <h3>2. Permessi Operativi</h3>
+                <div style="background:var(--bg-body); padding:15px; border-radius:12px; border:1px solid var(--border-line); margin-bottom:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <div><b style="color:var(--text-main);">Sblocco Cassa</b></div><label class="switch"><input type="checkbox" id="m_perm_cassa"><span class="slider"></span></label>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                        <div><b style="color:var(--text-main);">Modifica Prezzi Ingressi</b></div><label class="switch"><input type="checkbox" id="m_perm_pricing"><span class="slider"></span></label>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div><b style="color:var(--text-main);">Gestione Planning Turni</b></div><label class="switch"><input type="checkbox" id="m_perm_turni"><span class="slider"></span></label>
+                    </div>
+                </div>
+                <button class="btn-action w-100 btn-gold" onclick="respApp.saveManagerSettings()"><i class="material-icons-round">save</i> SALVA REGOLE MANAGER</button>
+            </div>
+
+            <div class="card" style="border-color:var(--accent);">
+                <h2 style="color:var(--accent);"><i class="material-icons-round">sell</i> Prezzi Accessi SPA / Piscina</h2>
+                <div class="form-grid">
+                    <div class="form-group"><label>SPA Singolo (€)</label><input type="number" id="adm_price_spa" class="form-input" step="0.5" style="font-size:18px; font-weight:bold; color:var(--accent);"></div>
+                    <div class="form-group"><label>Piscina Singolo (€)</label><input type="number" id="adm_price_pool" class="form-input" step="0.5" style="font-size:18px; font-weight:bold; color:var(--accent);"></div>
+                </div>
+                <button class="btn-action w-100" onclick="respApp.savePrices()"><i class="material-icons-round">save</i> SALVA PREZZI</button>
+            </div>
+        </div>
+
+        <div id="tab-orari" class="tab-content">
+            <div class="card" style="border-color:var(--accent);">
+                <h2 style="color:var(--accent);"><i class="material-icons-round">calendar_today</i> Standard Apertura SPA (Settimana)</h2>
+                <div class="week-grid-standard" id="weekGridContainer"></div>
+                <button class="btn-action w-100" style="height:55px; font-size:16px;" onclick="respApp.saveStandardWeek()"><i class="material-icons-round">save</i> SALVA SETTIMANA STANDARD</button>
+            </div>
+
+            <div class="card" style="border-color:var(--red);">
+                <h2 style="color:var(--red);"><i class="material-icons-round">event_busy</i> Periodi ed Eventi Speciali (Dal-Al)</h2>
+                <div style="background:var(--bg-body); padding:20px; border-radius:12px; border:1px solid var(--border-line); margin-bottom:20px;">
+                    <div style="display:flex; gap:15px; flex-wrap:wrap; margin-bottom:15px;">
+                        <div style="flex:1; min-width:150px;"><label>Dal Giorno</label><input type="date" id="eccStartData" class="form-input"></div>
+                        <div style="flex:1; min-width:150px;"><label>Al Giorno (Incluso)</label><input type="date" id="eccEndData" class="form-input"></div>
+                    </div>
+                    <div style="display:flex; gap:15px; flex-wrap:wrap; align-items:flex-end;">
+                        <div style="flex:2; min-width:200px;">
+                            <label>Tipo Regola</label>
+                            <select id="eccTipo" class="form-input" onchange="respApp.toggleEccOrariUI()">
+                                <option value="chiuso">🔴 Chiusura Totale</option>
+                                <option value="speciale">🟡 Orario Speciale / Week Special</option>
+                                <option value="spanight">🟣 SPA Night (Evento Serale)</option>
+                            </select>
+                        </div>
+                        <div id="eccOrariDiv" style="display:none; gap:10px; flex:2; min-width:200px;">
+                            <div style="flex:1;"><label>Apertura</label><input type="time" id="eccStartTime" class="form-input"></div>
+                            <div style="flex:1;"><label>Chiusura</label><input type="time" id="eccEndTime" class="form-input"></div>
+                        </div>
+                        <button class="btn-action" style="height:50px;" onclick="respApp.addEccezioneRange()">REGISTRA</button>
+                    </div>
+                </div>
+                <div id="eccezioniList"></div>
+            </div>
+        </div>
+
+        <div id="tab-cabine" class="tab-content">
+            <div class="card" style="border-color:var(--green); background:var(--bg-panel);">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <h2 style="color:var(--green); margin:0; border:none;"><i class="material-icons-round">spa</i> Cabine Fisiche</h2>
+                    <button class="btn-action btn-sm btn-outline" style="color:var(--green); border-color:var(--green);" onclick="respApp.addCabina()"><i class="material-icons-round">add</i> NUOVA CABINA</button>
+                </div>
+                <div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-body); padding:15px; border-radius:12px; border:1px solid var(--border-line); margin-top:20px;">
+                    <div><b style="font-size:14px; color:var(--text-main);">Limite Cabine Attive (Licenza)</b></div>
+                    <input type="number" id="adm_max_cabine" class="form-input" style="width:80px; text-align:center; font-size:16px; font-weight:bold; color:var(--green); border-color:var(--green); margin:0;">
+                </div>
+                <div id="adminCabineList" class="cabine-grid"></div>
+                <button class="btn-action w-100 btn-green" style="margin-top:25px; height:50px; font-size:15px;" onclick="respApp.saveCabineConfig()"><i class="material-icons-round">save</i> SALVA CABINE E LICENZA</button>
+            </div>
+        </div>
+
+        <div id="tab-planning" class="tab-content" style="height: 85vh; padding: 0; margin-top: 15px;">
+            <iframe id="turniFrame" style="width:100%; height:100%; border:none; border-radius:16px; background:var(--bg-panel);"></iframe>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const fbConfig = { apiKey: "AIzaSyCrDuK7SWHdbzrJR-pNpxmRwGnZgV2Dd2Y", authDomain: "touch-welness-massage.firebaseapp.com", databaseURL: "https://touch-welness-massage-default-rtdb.europe-west1.firebasedatabase.app", projectId: "touch-welness-massage", storageBucket: "touch-welness-massage.firebasestorage.app" };
+    if (!firebase.apps.length) firebase.initializeApp(fbConfig);
+
+    const GIORNI_LABELS = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+    const GIORNI_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+    window.respApp = {
+        db: firebase.database().ref('MASTER_ADMIN_DB'),
+        dataRef: firebase.database().ref('MASTER_ADMIN_DB/structures_data'),
+        structures: {}, currentStructId: null, localCabConfig: [], currentUISettings: {},
+        currentOrari: { standard: {}, range_events: [] },
+
+        init: function() {
+            // WATCHDOG TIMER: Se dopo 7 secondi non è pronto, sblocca comunque.
+            setTimeout(() => {
+                if (document.getElementById('appLoader').style.display !== 'none') {
+                    console.warn("Watchdog: Tempo di caricamento scaduto, forzo sblocco.");
+                    this.safeUnlockUI();
+                }
+            }, 7000);
+
+            const urlParams = new URLSearchParams(window.location.search);
+            if(urlParams.get('mode') === 'tab') {
+                const savedStruct = localStorage.getItem('tw_admin_current_struct');
+                if(savedStruct) this.currentStructId = savedStruct;
+            }
+
+            this.db.on('value', snap => {
+                try {
+                    const data = snap.val() || {};
+                    this.structures = data.structures || {};
+                    if(!urlParams.get('mode')) this.populateStructures();
+                    this.refreshStructData();
+                } catch(e) { console.error("Error in DB listener:", e); this.safeUnlockUI(); }
+            });
+        },
+
+        showToast: function(m) { const t=document.getElementById("toastBlue"); t.innerText=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000); },
+
+        openTab: function(tabId, btnEl) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+            if(btnEl) btnEl.classList.add('active');
+
+            if (tabId === 'planning') {
+                const frame = document.getElementById('turniFrame');
+                if(this.currentStructId) localStorage.setItem('tw_admin_current_struct', this.currentStructId);
+                if (!frame.src || frame.src === '' || frame.src === window.location.href) {
+                    frame.src = 'admin_turni.html?mode=tab';
+                }
+            }
+        },
+
+        populateStructures: function() {
+            const sel = document.getElementById('globalStructSelect');
+            if(!sel) return;
+            const cv = sel.value; let html = '<option value="">-- Seleziona --</option>';
+            Object.values(this.structures).forEach(s => { if(s && !s.archived) html += `<option value="${s.id}">${s.name}</option>`; });
+            sel.innerHTML = html; if(cv) sel.value = cv;
+        },
+
+        loadStructData: function() {
+            this.currentStructId = document.getElementById('globalStructSelect').value;
+            if(this.currentStructId) localStorage.setItem('tw_admin_current_struct', this.currentStructId);
+            this.refreshStructData();
+        },
+
+        refreshStructData: function() {
+            if(!this.currentStructId) { 
+                document.getElementById('appLoader').style.display = 'none';
+                document.getElementById('workspaceArea').style.display = 'none'; 
+                document.getElementById('emptyStructMessage').style.display = 'block';
+                return; 
+            }
+            document.getElementById('emptyStructMessage').style.display = 'none';
+            document.getElementById('appLoader').style.display = 'flex';
+            document.getElementById('workspaceArea').style.display = 'none';
+            
+            this.dataRef.child(this.currentStructId).once('value').then(snap => {
+                const sData = snap.val() || {}; 
+                const sett = sData.settings || {};
+                
+                this.currentUISettings = sett.agenda_ui || {};
+                document.getElementById('ui_max_discount').value = sett.max_discount_euro || 0;
+                this.renderUISwitches();
+
+                const mRules = sett.manager_rules || {};
+                document.getElementById('m_lever_perc').value = mRules.max_perc || 0;
+                document.getElementById('m_lever_budget').value = mRules.budget || 0;
+                document.getElementById('m_perm_cassa').checked = mRules.auth_annulla_cassa || false;
+                document.getElementById('m_perm_pricing').checked = mRules.auth_pricing || false;
+                document.getElementById('m_perm_turni').checked = mRules.auth_turni || false;
+
+                const p = sett.access_prices || {};
+                document.getElementById('adm_price_spa').value = p.spa || 30;
+                document.getElementById('adm_price_pool').value = p.pool || 15;
+
+                const orariObj = sett.orari || {};
+                this.currentOrari.standard = orariObj.settimana_standard || {};
+                this.currentOrari.range_events = orariObj.range_events || [];
+                this.renderWeekGrid();
+                this.renderEccezioniList();
+
+                let rawCabine = sett.cabine_config || sett.cabine;
+                if (rawCabine && typeof rawCabine === 'object' && !Array.isArray(rawCabine)) rawCabine = Object.values(rawCabine);
+                this.localCabConfig = Array.isArray(rawCabine) ? rawCabine : [{attiva:true, nome:`Cabina 1`}];
+                this.renderCabineList();
+
+                this.safeUnlockUI();
+            }).catch(e => { console.error("Sync error:", e); this.safeUnlockUI(); });
+        },
+
+        safeUnlockUI: function() {
+            document.getElementById('appLoader').style.display = 'none';
+            document.getElementById('workspaceArea').style.display = 'block';
+        },
+
+        renderWeekGrid: function() {
+            const container = document.getElementById('weekGridContainer');
+            if(!container) return; container.innerHTML = "";
+            GIORNI_ORDER.forEach(dIdx => {
+                const dayData = this.currentOrari.standard[dIdx] || { attivo: true, s1: "09:00", e1: "20:00", s2: "", e2: "" };
+                const isClosed = !dayData.attivo;
+                container.innerHTML += `
+                <div class="day-card-config ${isClosed ? 'closed' : ''}" id="dayCard_${dIdx}">
+                    <div class="day-title">${GIORNI_LABELS[dIdx]}
+                        <label class="switch"><input type="checkbox" id="std_attivo_${dIdx}" ${dayData.attivo ? 'checked' : ''} onchange="respApp.updateDayUI(${dIdx})"><span class="slider"></span></label>
+                    </div>
+                    <div id="std_times_${dIdx}" style="display:${isClosed ? 'none' : 'block'}">
+                        <div class="time-input-group"><span>APRE</span><input type="time" id="std_s1_${dIdx}" value="${dayData.s1}" class="mini-time"></div>
+                        <div class="time-input-group"><span>CHIUDE</span><input type="time" id="std_e1_${dIdx}" value="${dayData.e1}" class="mini-time"></div>
+                        <div style="border-top:1px dashed var(--border-line); margin-top:10px; padding-top:10px;">
+                            <div class="time-input-group"><span>RE-OPEN</span><input type="time" id="std_s2_${dIdx}" value="${dayData.s2||''}" class="mini-time"></div>
+                            <div class="time-input-group"><span>FINALE</span><input type="time" id="std_e2_${dIdx}" value="${dayData.e2||''}" class="mini-time"></div>
+                        </div>
+                    </div>
+                </div>`;
+            });
+        },
+
+        updateDayUI: function(dIdx) {
+            const attivo = document.getElementById(`std_attivo_${dIdx}`).checked;
+            document.getElementById(`dayCard_${dIdx}`).classList.toggle('closed', !attivo);
+            document.getElementById(`std_times_${dIdx}`).style.display = attivo ? 'block' : 'none';
+        },
+
+        saveStandardWeek: function() {
+            let standard = {};
+            GIORNI_ORDER.forEach(dIdx => {
+                standard[dIdx] = { attivo: document.getElementById(`std_attivo_${dIdx}`).checked, s1: document.getElementById(`std_s1_${dIdx}`).value, e1: document.getElementById(`std_e1_${dIdx}`).value, s2: document.getElementById(`std_s2_${dIdx}`).value, e2: document.getElementById(`std_e2_${dIdx}`).value };
+            });
+            this.dataRef.child(`${this.currentStructId}/settings/orari/settimana_standard`).set(standard).then(() => { this.showToast("Settimana Standard Salvata!"); });
+        },
+
+        toggleEccOrariUI: function() {
+            document.getElementById('eccOrariDiv').style.display = (document.getElementById('eccTipo').value === 'chiuso') ? 'none' : 'flex';
+        },
+
+        addEccezioneRange: function() {
+            const d1 = document.getElementById('eccStartData').value; const d2 = document.getElementById('eccEndData').value;
+            if(!d1 || !d2) return this.showToast("Seleziona Date!");
+            const t = document.getElementById('eccTipo').value;
+            let newEv = { start: d1, end: d2, tipo: t };
+            if(t !== 'chiuso') { newEv.orario_start = document.getElementById('eccStartTime').value || "09:00"; newEv.orario_end = document.getElementById('eccEndTime').value || "23:00"; }
+            this.currentOrari.range_events.push(newEv);
+            this.renderEccezioniList();
+        },
+
+        renderEccezioniList: function() {
+            const eccList = document.getElementById('eccezioniList');
+            eccList.innerHTML = "";
+            this.currentOrari.range_events.forEach((ev, idx) => {
+                let tag = ev.tipo === 'chiuso' ? `<b style="color:var(--red);">CHIUSO</b>` : `<b style="color:var(--gold);">SPECIALE (${ev.orario_start}-${ev.orario_end})</b>`;
+                if(ev.tipo === 'spanight') tag = `<b style="color:var(--purple);">SPA NIGHT (${ev.orario_start}-${ev.orario_end})</b>`;
+                eccList.innerHTML += `<div class="ecc-row"><div><span style="font-size:11px;">Dal ${new Date(ev.start).toLocaleDateString()} al ${new Date(ev.end).toLocaleDateString()}</span><br>${tag}</div><button class="btn-icon btn-del" onclick="respApp.removeEccezioneRange(${idx})"><i class="material-icons-round">delete</i></button></div>`;
+            });
+        },
+
+        removeEccezioneRange: function(idx) { this.currentOrari.range_events.splice(idx, 1); this.renderEccezioniList(); },
+
+        saveOrari: function() { this.dataRef.child(`${this.currentStructId}/settings/orari/range_events`).set(this.currentOrari.range_events).then(() => this.showToast("Eventi Salvati!")); },
+
+        renderUISwitches: function() {
+            const container = document.getElementById('agendaUiSwitchesContainer'); if(!container) return; container.innerHTML = "";
+            const campi = { "camera":"Camera","telefono":"Telefono","nascita":"Data Nascita","operatore":"Operatore","note":"Note","patologie":"Privacy","eseguito":"Eseguito","privacy":"Firma Tablet","whatsapp":"WhatsApp" };
+            for (const [key, label] of Object.entries(campi)) {
+                const isChecked = this.currentUISettings[key] !== false ? "checked" : "";
+                container.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center; background:var(--bg-body); padding:12px; border-radius:10px; border:1px solid var(--border-line);"><b>${label}</b><label class="switch"><input type="checkbox" id="ui_toggle_${key}" ${isChecked}><span class="slider"></span></label></div>`;
+            }
+        },
+
+        saveUISettings: function() {
+            let newUI = {}; document.querySelectorAll('[id^="ui_toggle_"]').forEach(el => { newUI[el.id.replace('ui_toggle_','')] = el.checked; });
+            this.dataRef.child(`${this.currentStructId}/settings/agenda_ui`).set(newUI).then(() => this.showToast("Agenda Salvata!"));
+        },
+
+        saveManagerSettings: function() {
+            const rules = { max_perc: parseFloat(document.getElementById('m_lever_perc').value)||0, budget: parseFloat(document.getElementById('m_lever_budget').value)||0, auth_annulla_cassa: document.getElementById('m_perm_cassa').checked, auth_pricing: document.getElementById('m_perm_pricing').checked, auth_turni: document.getElementById('m_perm_turni').checked };
+            this.dataRef.child(`${this.currentStructId}/settings/manager_rules`).set(rules).then(() => this.showToast("Regole Manager Salvate!"));
+        },
+
+        savePrices: function() {
+            const p = { spa: parseFloat(document.getElementById('adm_price_spa').value)||0, pool: parseFloat(document.getElementById('adm_price_pool').value)||0 };
+            this.dataRef.child(`${this.currentStructId}/settings/access_prices`).set(p).then(() => this.showToast("Prezzi Salvati!"));
+        },
+
+        renderCabineList: function() {
+            const cList = document.getElementById('adminCabineList'); if(!cList) return;
+            cList.innerHTML = this.localCabConfig.map((cab, idx) => `
+                <div class="cabina-sq" style="border-top:4px solid ${cab.attiva?'var(--green)':'var(--red)'}">
+                    <button class="btn-icon btn-del" style="position:absolute; top:10px; right:10px;" onclick="respApp.removeCab(${idx})"><i class="material-icons-round">close</i></button>
+                    <input type="text" id="acab_name_${idx}" value="${cab.nome||('Cabina '+(idx+1))}" class="form-input" style="margin:20px 0 10px 0; text-align:center; font-weight:bold;" onchange="respApp.updateCab(${idx})">
+                    <div style="display:flex; justify-content:space-between; width:100%; border-top:1px dashed var(--border-line); padding-top:10px;">
+                        <span style="font-size:12px; color:var(--text-muted);">Attiva:</span>
+                        <label class="switch"><input type="checkbox" id="acab_attiva_${idx}" ${cab.attiva?'checked':''} onchange="respApp.updateCab(${idx})"><span class="slider"></span></label>
+                    </div>
+                </div>`).join('');
+        },
+
+        updateCab: function(idx) { this.localCabConfig[idx].nome = document.getElementById(`acab_name_${idx}`).value; this.localCabConfig[idx].attiva = document.getElementById(`acab_attiva_${idx}`).checked; this.renderCabineList(); },
+        addCabina: function() { this.localCabConfig.push({ attiva: true, nome: "Nuova Cabina" }); this.renderCabineList(); },
+        removeCab: function(idx) { this.localCabConfig.splice(idx,1); this.renderCabineList(); },
+        saveCabineConfig: function() { this.dataRef.child(`${this.currentStructId}/settings/cabine_config`).set(this.localCabConfig).then(() => this.showToast("Cabine Salvate!")); }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => respApp.init());
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Planning Turni Avanzato - TOUCH WELNESS</title>
+
+<script>
+    if(localStorage.getItem('tw_admin_theme') === 'light' || localStorage.getItem('tw_theme') === 'light') {
+        document.documentElement.classList.add('light-theme');
+    }
+</script>
+
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+  :root { 
+      --bg-body: #0f172a; --bg-panel: #1e293b; --border-line: #334155; 
+      --text-main: #f8fafc; --text-muted: #94a3b8; 
+      --accent: #38bdf8; --gold: #fbbf24; --green: #10b981; --red: #ef4444; --purple: #a855f7;
+      --t-mat: #38bdf8; --t-pom: #fbbf24; --t-spe: #a855f7; --t-ser: #ec4899;
+  }
+  :root.light-theme { 
+      --bg-body: #f8fafc; --bg-panel: #ffffff; --border-line: #e2e8f0; 
+      --text-main: #0f172a; --text-muted: #64748b; 
+  }
+  
+  body { font-family: -apple-system, sans-serif; background: transparent; margin: 0; color: var(--text-main); padding: 15px; overflow-x: hidden; }
+  * { box-sizing: border-box; }
+  
+  /* --- BOTTONI E UI --- */
+  .btn-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; background: var(--accent); color: #0f172a; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; transition: 0.2s; font-size: 13px; text-transform: uppercase; }
+  .btn-action:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+  .btn-outline { background: transparent; color: var(--text-main); border: 1px solid var(--border-line); }
+  .btn-icon { background: var(--bg-body); border: 1px solid var(--border-line); color: var(--text-main); padding: 12px; border-radius: 12px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; }
+  .btn-icon:hover { color: var(--accent); border-color: var(--accent); }
+  .w-100 { width: 100%; }
+
+  .card { background: var(--bg-panel); border-radius: 16px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); border: 1px solid var(--border-line); margin-bottom: 20px; }
+
+  /* --- CALENDARIO GIGANTE --- */
+  .calendar-master-btn { background: rgba(56, 189, 248, 0.1); color: var(--accent); border: 1px solid var(--accent); padding: 12px 25px; border-radius: 12px; font-weight: 900; font-size: 16px; cursor: pointer; display: flex; align-items: center; gap: 10px; text-transform: uppercase; transition: 0.2s; position: relative; overflow: hidden; min-width: 250px; justify-content: center; }
+  .calendar-master-btn:hover { background: var(--accent); color: #0f172a; box-shadow: 0 5px 15px rgba(56, 189, 248, 0.4); }
+  .invisible-picker { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+  /* --- LAYOUT A CORSIE ORIZZONTALI --- */
+  .lane-row { display: flex; gap: 15px; margin-bottom: 20px; align-items: stretch; }
+  
+  .lane-op { width: 220px; flex-shrink: 0; background: var(--bg-panel); border: 1px solid var(--border-line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); position: sticky; left: 0; z-index: 10; }
+  .lane-op.manager { border-bottom: 4px solid var(--gold); }
+  .lane-op-name { font-weight: 900; color: var(--text-main); font-size: 15px; margin-bottom: 5px; text-transform: uppercase; }
+  .lane-op-role { font-size: 11px; color: var(--text-muted); font-weight: bold; }
+
+  .lane-days-container { flex: 1; display: flex; gap: 15px; overflow-x: auto; padding-bottom: 10px; align-items: stretch; scroll-behavior: smooth; }
+  .lane-days-container::-webkit-scrollbar { height: 8px; }
+  .lane-days-container::-webkit-scrollbar-thumb { background: var(--border-line); border-radius: 4px; }
+  
+  /* SCHEDA GIORNO (VISTA SETTIMANA) */
+  .day-card-w { min-width: 170px; background: var(--bg-body); border: 1px solid var(--border-line); border-radius: 12px; padding: 15px; display: flex; flex-direction: column; transition: 0.2s; }
+  .day-card-w:hover { border-color: var(--accent); }
+  .dc-header { text-align: center; margin-bottom: 12px; border-bottom: 1px solid var(--border-line); padding-bottom: 8px; }
+  .dc-dayname { font-weight: 900; font-size: 13px; color: var(--text-main); text-transform: uppercase; }
+  .dc-date { font-size: 10px; color: var(--text-muted); }
+  
+  .preset-btn { width: 100%; padding: 6px; font-size: 10px; font-weight: bold; background: var(--bg-panel); border: 1px solid var(--border-line); color: var(--text-main); border-radius: 6px; margin-bottom: 4px; cursor: pointer; transition: 0.2s; text-transform: uppercase; }
+  .preset-btn:hover { border-color:var(--accent); }
+  .preset-btn.active.mat { background: var(--t-mat); color: #000; border-color: var(--t-mat); }
+  .preset-btn.active.pom { background: var(--t-pom); color: #000; border-color: var(--t-pom); }
+  .preset-btn.active.spe { background: var(--t-spe); color: #fff; border-color: var(--t-spe); }
+  .preset-btn.active.ser { background: var(--t-ser); color: #fff; border-color: var(--t-ser); }
+  .preset-btn.active.rip { background: transparent; color: var(--red); border-color: var(--red); }
+  
+  .time-row { display: flex; gap: 4px; margin-top: 4px; }
+  .time-row input { width: 100%; padding: 4px; background: rgba(0,0,0,0.2); border: 1px solid var(--border-line); color: var(--text-main); font-size: 11px; text-align: center; border-radius: 4px; outline: none; color-scheme: dark; transition:0.2s;}
+  .time-row input:focus { border-color:var(--accent); }
+
+  /* SCHEDA GIORNO (VISTA MESE) */
+  .day-card-m { min-width: 60px; background: var(--bg-body); border: 1px solid var(--border-line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; transition: 0.2s; }
+  .day-card-m:hover { transform: scale(1.05); border-color: var(--accent); box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+  .dm-day { font-size: 9px; color: var(--text-muted); font-weight: bold; text-transform: uppercase; }
+  .dm-num { font-size: 14px; font-weight: 900; color: var(--text-main); margin-bottom: 8px; }
+  
+  .m-badge { width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 12px; border: 1px solid transparent; }
+  .m-badge.b-mat { background: rgba(56,189,248,0.2); color: var(--t-mat); border-color: var(--t-mat); }
+  .m-badge.b-pom { background: rgba(251,191,36,0.2); color: var(--t-pom); border-color: var(--t-pom); }
+  .m-badge.b-spe { background: rgba(168,85,247,0.2); color: var(--t-spe); border-color: var(--t-spe); }
+  .m-badge.b-ser { background: rgba(236,72,153,0.2); color: var(--t-ser); border-color: var(--t-ser); }
+  .m-badge.b-rip { background: transparent; color: var(--text-muted); border: 1px dashed var(--border-line); }
+
+  /* GESTIONE FERMO */
+  .day-fermo { background: repeating-linear-gradient(45deg, rgba(239,68,68,0.05), rgba(239,68,68,0.05) 10px, transparent 10px, transparent 20px) !important; border-color: rgba(239,68,68,0.3) !important; pointer-events: none; align-items: center; justify-content: center; }
+  .m-badge.b-fer { background: rgba(239,68,68,0.1); color: var(--red); border-color: rgba(239,68,68,0.3); }
+
+  /* HEADER DIAGNOSTICA (SOTTO ORGANICO) */
+  .lane-diagnostic { display: flex; gap: 15px; margin-left: 235px; margin-bottom: 10px; padding-bottom: 5px; overflow-x: hidden; }
+  .diag-box { text-align: center; }
+  .diag-box-w { min-width: 170px; }
+  .diag-box-m { min-width: 60px; }
+  .diag-status { font-size: 9px; font-weight: bold; padding: 4px 8px; border-radius: 6px; display: inline-block; white-space: nowrap; }
+  .diag-ok { color: var(--green); background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.3); }
+  .diag-err { color: var(--red); background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); animation: pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+  /* MODALI */
+  .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; align-items: center; justify-content: center; backdrop-filter: blur(5px); padding: 15px;}
+  .modal-box { background: var(--bg-panel); padding: 30px; border-radius: 20px; width: 100%; max-width: 900px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); border: 1px solid var(--border-line); animation: popIn 0.3s ease; position: relative;}
+  .modal-box-sm { max-width: 400px; }
+  @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  /* GRAFICO 3D CORPORATE */
+  .chart-3d-container { display: flex; align-items: flex-end; gap: 15px; height: 260px; padding: 40px 10px 10px 10px; width: max-content; min-width: 100%; background: rgba(0,0,0,0.2); border-radius: 12px; border: 1px solid var(--border-line); overflow-x: auto; position: relative; }
+  .bar-group { display: flex; flex-direction: column; align-items: center; width: 45px; position: relative; }
+  .bar-label { font-size: 10px; font-weight: bold; color: var(--text-muted); margin-top: 10px; text-align: center; }
+  .bar-value { position: absolute; top: -25px; font-size: 12px; font-weight: 900; color: var(--text-main); }
+  
+  .bar-3d { width: 25px; position: relative; transform-style: preserve-3d; transition: 0.5s ease; box-shadow: -5px 5px 15px rgba(0,0,0,0.4); }
+  .bar-3d::before { content: ''; position: absolute; top: -10px; left: 5px; width: 100%; height: 10px; transform: skewX(-45deg); }
+  .bar-3d::after { content: ''; position: absolute; top: -5px; right: -10px; width: 10px; height: 100%; transform: skewY(-45deg); }
+  
+  .bar-3d.ok { background: var(--green); } .bar-3d.ok::before { background: #34d399; } .bar-3d.ok::after { background: #059669; }
+  .bar-3d.warning { background: var(--red); box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); } .bar-3d.warning::before { background: #f87171; } .bar-3d.warning::after { background: #b91c1c; }
+  .bar-tile-fermo { width: 35px; height: 10px; background: rgba(239,68,68,0.3); border:1px solid var(--red); transform: skewX(-45deg); position: relative; margin-bottom: -5px; }
+  .glass-ceiling { position: absolute; left: 0; width: 100%; height: 2px; border-top: 2px dashed rgba(251, 191, 36, 0.5); z-index: 0; pointer-events: none; }
+
+  #toastBlue { visibility: hidden; min-width: 250px; background: var(--green); color: white; text-align: center; border-radius: 12px; padding: 15px; position: fixed; right: 30px; bottom: 30px; z-index: 9999; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+  #toastBlue.show { visibility: visible; animation: slideUp 0.4s forwards; }
+  @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  #fullScreenLoader { position: fixed; top:0; left:0; width:100%; height:100%; background:var(--bg-body); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .spinner { width: 50px; height: 50px; border: 4px solid rgba(56,189,248,0.2); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<div id="toastBlue">Salvataggio Completato!</div>
+
+<div id="fullScreenLoader">
+    <div class="spinner"></div>
+    <b style="color:var(--accent); font-size:14px; letter-spacing:1px; text-transform:uppercase;">Avvio ERP Turni...</b>
+</div>
+
+<div id="maintenanceModal" class="modal-overlay" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box modal-box-sm" style="border-color:var(--gold); box-shadow: 0 0 50px rgba(251, 191, 36, 0.2); text-align:center;">
+        <i class="material-icons-round" style="font-size:48px; color:var(--gold); margin-bottom:15px;">construction</i>
+        <h3 style="margin-top:0; color:var(--gold);">Funzione in Manutenzione</h3>
+        <p style="font-size:13px; color:var(--text-muted); line-height:1.5;">Questo modulo avanzato è temporaneamente in standby per aggiornamenti di sicurezza. Il salvataggio del planning settimanale è invece pienamente operativo.</p>
+        <button class="btn-action w-100" style="background:var(--bg-body); color:var(--text-main); border:1px solid var(--border-line); margin-top:15px;" onclick="document.getElementById('maintenanceModal').style.display='none'">CHIUDI</button>
+    </div>
+</div>
+
+<div id="orgModal" class="modal-overlay" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box modal-box-sm">
+        <h3 style="margin-top:0; color:var(--text-main);"><i class="material-icons-round" style="vertical-align:middle; color:var(--text-muted);">settings</i> Soglie Organico</h3>
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Definisci quanti operatori minimi servono in struttura per garantire i servizi Base.</p>
+        <div style="display:flex; gap:10px; margin-bottom:20px;">
+            <div style="flex:1;">
+                <label style="font-size:10px; color:var(--text-muted); font-weight:bold; text-transform:uppercase;">Minimo Mattina</label>
+                <input type="number" id="minOrgMat" value="3" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-line); background:var(--bg-body); color:var(--text-main); font-weight:bold; text-align:center; outline:none;">
+            </div>
+            <div style="flex:1;">
+                <label style="font-size:10px; color:var(--text-muted); font-weight:bold; text-transform:uppercase;">Minimo Pomeriggio</label>
+                <input type="number" id="minOrgPom" value="3" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border-line); background:var(--bg-body); color:var(--text-main); font-weight:bold; text-align:center; outline:none;">
+            </div>
+        </div>
+        <button class="btn-action w-100" onclick="if(window.TurniLogic) TurniLogic.saveOrganicoSettings()">SALVA IMPOSTAZIONI</button>
+    </div>
+</div>
+
+<div id="chartModal" class="modal-overlay" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+        <button class="btn-icon" style="position:absolute; top:15px; right:15px;" onclick="document.getElementById('chartModal').style.display='none'"><i class="material-icons-round">close</i></button>
+        <h3 style="margin-top:0; color:var(--accent);"><i class="material-icons-round" style="vertical-align:middle;">bar_chart</i> Proiezione Forza Lavoro 3D</h3>
+        <p style="font-size:12px; color:var(--text-muted); margin-bottom:20px;">Le colonne rosse indicano che l'organico minimo non è coperto in quel giorno. La lastra a terra indica struttura in FERMO.</p>
+        <div id="chart3DArea" class="chart-3d-container">
+            </div>
+    </div>
+</div>
+
+<div id="quickShiftModal" class="modal-overlay" style="background: transparent; backdrop-filter: none;" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box" style="position:absolute; width:180px; padding:15px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); animation:none;">
+        <input type="hidden" id="qs_date"> <input type="hidden" id="qs_user">
+        <button class="btn-action w-100" style="margin-bottom:5px; background:var(--t-mat); color:#000;" onclick="TurniLogic.applyQuickShift('mattina')">MATTINA</button>
+        <button class="btn-action w-100" style="margin-bottom:5px; background:var(--t-pom); color:#000;" onclick="TurniLogic.applyQuickShift('pomeriggio')">POMERIGGIO</button>
+        <button class="btn-action w-100" style="margin-bottom:5px; background:var(--t-spe); color:#fff;" onclick="TurniLogic.applyQuickShift('spezzato')">SPEZZATO</button>
+        <button class="btn-action w-100" id="qs_btn_sera" style="margin-bottom:5px; background:var(--t-ser); color:#fff; display:none;" onclick="TurniLogic.applyQuickShift('sera')">SERA/NOTTE</button>
+        <button class="btn-action w-100" style="margin-bottom:5px; background:transparent; border:1px solid var(--red); color:var(--red);" onclick="TurniLogic.applyQuickShift('libero')">RIPOSO</button>
+    </div>
+</div>
+
+<div id="workspaceArea" style="display:none;">
+    
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:15px; padding:15px 20px;">
+        
+        <div style="display:flex; align-items:center; gap:10px;">
+            <button class="btn-icon" onclick="TurniLogic.changeDate(-1)"><i class="material-icons-round">chevron_left</i></button>
+            
+            <div class="calendar-master-btn">
+                <i class="material-icons-round">date_range</i> <span id="masterDateLabel">CARICAMENTO...</span>
+                <input type="month" id="nativeMonthPicker" class="invisible-picker" onchange="TurniLogic.jumpToDate()">
+                <input type="date" id="nativeWeekPicker" class="invisible-picker" style="display:none;" onchange="TurniLogic.jumpToDate()">
+            </div>
+            
+            <button class="btn-icon" onclick="TurniLogic.changeDate(1)"><i class="material-icons-round">chevron_right</i></button>
+        </div>
+
+        <div style="display:flex; gap:10px; background:var(--bg-body); padding:5px; border-radius:12px; border:1px solid var(--border-line);">
+            <button id="btnViewWeek" class="btn-action" style="padding:10px 15px; border-radius:8px;" onclick="TurniLogic.setViewMode('week')">SETTIMANA</button>
+            <button id="btnViewMonth" class="btn-action btn-outline" style="padding:10px 15px; border-radius:8px; border:none;" onclick="document.getElementById('maintenanceModal').style.display='flex'">MESE</button>
+        </div>
+
+        <div style="display:flex; gap:10px; align-items:center;">
+            <button class="btn-icon" title="Impostazioni Organico" onclick="document.getElementById('orgModal').style.display='flex'"><i class="material-icons-round" style="color:var(--text-main)">settings</i></button>
+            <button class="btn-action btn-outline" title="Esporta in PDF" onclick="TurniLogic.exportPDF()"><i class="material-icons-round">print</i> PDF</button>
+            <button class="btn-action" style="background:var(--accent); color:#000;" onclick="document.getElementById('chartModal').style.display='flex'"><i class="material-icons-round">bar_chart</i> 3D</button>
+            <button class="btn-action" style="background:var(--purple); color:white; box-shadow:0 5px 15px rgba(168,85,247,0.3);" onclick="document.getElementById('maintenanceModal').style.display='flex'"><i class="material-icons-round">auto_awesome</i> IA</button>
+        </div>
+    </div>
+
+    <div id="lanesContainer">
+        <div id="laneDiagnosticArea" class="lane-diagnostic"></div>
+        <div id="lanesBody"></div>
+    </div>
+
+    <div style="position:sticky; bottom:15px; z-index:50; margin-top:20px;">
+        <button class="btn-action w-100" style="height:60px; font-size:16px; background:var(--green); color:white; box-shadow: 0 10px 30px rgba(16, 185, 129, 0.4); border:2px solid #064e3b;" onclick="TurniLogic.saveAllTurni()">
+            <i class="material-icons-round">save</i> REGISTRA E SALVA PLANNING TEAM
+        </button>
+    </div>
+
+</div>
+
+<script src="Admin_Turni.js"></script>
+
+</body>
+</html>
